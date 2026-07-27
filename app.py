@@ -556,11 +556,13 @@ if uploaded_file:
             f"  • {row[company_col]}" for _, row in companies_to_process.iterrows()
         )
         st.info(
-            f"Paste the research output for all **{len(companies_to_process)}** companies into the box below.\n\n"
-            "**Format:** start each company's section with `COMPANY: [exact name]` on its own line, "
-            "followed by the full research text (including EMAIL 1, EMAIL 2, EMAIL 3 sections). "
-            "The app matches by company name.\n\n"
-            f"**Companies expected:**\n{company_list_str}"
+            f"Paste the research output for one or more of the **{len(companies_to_process)}** companies below. "
+            "You don't need to fill in all of them — blank companies will have empty columns in the output.\n\n"
+            "**Format:** each company's section must start with its name on its own line "
+            "(e.g. `Coastal HVAC Supply` or `COASTAL HVAC SUPPLY`), followed by the full research text "
+            "including EMAIL 1, EMAIL 2, EMAIL 3 sections. "
+            "You can optionally prefix the name with `COMPANY:` (e.g. `COMPANY: Coastal HVAC Supply`).\n\n"
+            f"**Companies in CSV:**\n{company_list_str}"
         )
 
         pasted_text = st.text_area(
@@ -595,19 +597,35 @@ if uploaded_file:
                 for _, row in companies_to_process.iterrows()
             }
 
-            # Split pasted text on COMPANY: headers
+            # Split pasted text on COMPANY: headers (optional prefix)
             raw_sections = re.split(
                 r'(?im)^COMPANY:\s*(.+)$',
                 pasted_text.strip()
             )
-            # raw_sections = [pre-text, name1, body1, name2, body2, ...]
             section_map: Dict[str, str] = {}
-            for idx in range(1, len(raw_sections) - 1, 2):
-                header_name = raw_sections[idx].strip()
-                body = raw_sections[idx + 1].strip() if idx + 1 < len(raw_sections) else ""
-                canonical = company_lookup.get(header_name.lower())
-                if canonical:
-                    section_map[canonical] = body
+            if len(raw_sections) > 1:
+                # Found explicit COMPANY: headers
+                for idx in range(1, len(raw_sections) - 1, 2):
+                    header_name = raw_sections[idx].strip()
+                    body = raw_sections[idx + 1].strip() if idx + 1 < len(raw_sections) else ""
+                    canonical = company_lookup.get(header_name.lower())
+                    if canonical:
+                        section_map[canonical] = body
+            else:
+                # No COMPANY: headers — scan line-by-line for bare company name lines
+                current_company = None
+                current_lines: List[str] = []
+                for line in pasted_text.strip().split('\n'):
+                    canonical = company_lookup.get(line.strip().lower())
+                    if canonical:
+                        if current_company:
+                            section_map[current_company] = '\n'.join(current_lines).strip()
+                        current_company = canonical
+                        current_lines = []
+                    elif current_company:
+                        current_lines.append(line)
+                if current_company and current_lines:
+                    section_map[current_company] = '\n'.join(current_lines).strip()
 
             results_map: Dict[str, Dict] = {}
             unmatched = []
