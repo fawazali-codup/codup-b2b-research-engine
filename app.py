@@ -522,31 +522,31 @@ if uploaded_file:
                 log_placeholder.markdown("\n".join(log_lines[-15:]))  # Show last 15 lines
                 time.sleep(0.5)  # Brief pause between API calls
 
-            progress_bar.progress(1.0, text="Research complete!")
-            status_placeholder.empty()
+                progress_bar.progress(1.0, text="Research complete!")
+                status_placeholder.empty()
 
-            # Build enriched DataFrame
-            out_df = df_raw.copy()
-            out_df["Research & Call Script"] = out_df[company_col].map(
-                lambda c: results_map.get(c, {}).get("research_script", "")
-            )
-            out_df["Email 1"] = out_df[company_col].map(
-                lambda c: results_map.get(c, {}).get("email1", "")
-            )
-            out_df["Email 2"] = out_df[company_col].map(
-                lambda c: results_map.get(c, {}).get("email2", "")
-            )
-            out_df["Email 3"] = out_df[company_col].map(
-                lambda c: results_map.get(c, {}).get("email3", "")
-            )
+                # Build enriched DataFrame
+                out_df = df_raw.copy()
+                out_df["Research & Call Script"] = out_df[company_col].map(
+                    lambda c: results_map.get(c, {}).get("research_script", "")
+                )
+                out_df["Email 1"] = out_df[company_col].map(
+                    lambda c: results_map.get(c, {}).get("email1", "")
+                )
+                out_df["Email 2"] = out_df[company_col].map(
+                    lambda c: results_map.get(c, {}).get("email2", "")
+                )
+                out_df["Email 3"] = out_df[company_col].map(
+                    lambda c: results_map.get(c, {}).get("email3", "")
+                )
 
-            st.session_state["enriched_df"] = out_df
-            st.session_state["results_map"] = results_map
+                st.session_state["enriched_df"] = out_df
+                st.session_state["results_map"] = results_map
 
-            if errors:
-                st.warning(f"{len(errors)} companies had errors (included with error message in output).")
+                if errors:
+                    st.warning(f"{len(errors)} companies had errors (included with error message in output).")
 
-            st.rerun()
+                st.rerun()
 
     # ── STEP 3B — PASTE RESEARCH MANUALLY ────────────────────────────────────
     else:
@@ -591,32 +591,46 @@ if uploaded_file:
             st.session_state.pop("results_map", None)
             st.session_state.pop("enriched_df", None)
 
-            # Build a lookup: lowercase company name → canonical name from CSV
+            def _norm(s: str) -> str:
+                """Normalize for matching: lowercase + collapse whitespace."""
+                return ' '.join(s.lower().split())
+
+            # Build lookup: normalized name → canonical CSV name
             company_lookup = {
-                row[company_col].lower().strip(): row[company_col]
+                _norm(row[company_col]): row[company_col]
                 for _, row in companies_to_process.iterrows()
             }
 
-            # Split pasted text on COMPANY: headers (optional prefix)
-            raw_sections = re.split(
-                r'(?im)^COMPANY:\s*(.+)$',
-                pasted_text.strip()
-            )
+            def _find_company(line: str) -> Optional[str]:
+                """Return the canonical company name if any known name appears in this line."""
+                line_norm = _norm(line)
+                # Exact match first
+                if line_norm in company_lookup:
+                    return company_lookup[line_norm]
+                # Substring match — pick the longest company name found in the line
+                best, best_len = None, 0
+                for key, canonical in company_lookup.items():
+                    if key in line_norm and len(key) > best_len:
+                        best, best_len = canonical, len(key)
+                return best
+
             section_map: Dict[str, str] = {}
+
+            # Try explicit COMPANY: headers first
+            raw_sections = re.split(r'(?im)^COMPANY:\s*(.+)$', pasted_text.strip())
             if len(raw_sections) > 1:
-                # Found explicit COMPANY: headers
                 for idx in range(1, len(raw_sections) - 1, 2):
                     header_name = raw_sections[idx].strip()
                     body = raw_sections[idx + 1].strip() if idx + 1 < len(raw_sections) else ""
-                    canonical = company_lookup.get(header_name.lower())
+                    canonical = _find_company(header_name)
                     if canonical:
                         section_map[canonical] = body
             else:
-                # No COMPANY: headers — scan line-by-line for bare company name lines
+                # Scan line-by-line: a line containing a company name starts a new section
                 current_company = None
                 current_lines: List[str] = []
                 for line in pasted_text.strip().split('\n'):
-                    canonical = company_lookup.get(line.strip().lower())
+                    canonical = _find_company(line)
                     if canonical:
                         if current_company:
                             section_map[current_company] = '\n'.join(current_lines).strip()
@@ -642,13 +656,6 @@ if uploaded_file:
                         "email2": "",
                         "email3": "",
                     }
-
-            if unmatched:
-                st.warning(
-                    f"{len(unmatched)} companies had no matching section in the pasted text: "
-                    + ", ".join(unmatched[:5])
-                    + ("…" if len(unmatched) > 5 else "")
-                )
 
             out_df = df_raw.copy()
             out_df["Research & Call Script"] = out_df[company_col].map(
