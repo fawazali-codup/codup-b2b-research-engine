@@ -272,15 +272,15 @@ def run_research(api_key: str, company_name: str, website_url: str) -> str:
     )
 
     messages = [{"role": "user", "content": prompt}]
-    tools = [{"type": "web_search_20250305", "name": "web_search"}]
+    tools = [{"type": "web_search_20260209", "name": "web_search"}]
 
     for _ in range(30):
-        response = client.beta.messages.create(
-            model="claude-opus-4-5",
+        response = client.messages.create(
+            model="claude-sonnet-4-6",
             max_tokens=16000,
             tools=tools,
             messages=messages,
-            betas=["web-search-2025-03-05"],
+            output_config={"effort": "medium"},
         )
 
         if response.stop_reason == "end_turn":
@@ -293,7 +293,7 @@ def run_research(api_key: str, company_name: str, website_url: str) -> str:
             # Append the assistant turn
             messages.append({"role": "assistant", "content": response.content})
 
-            # Build tool results — for web_search_20250305 the search is
+            # Build tool results — for web_search_20260209 the search is
             # server-executed and results live in the block's content field
             tool_results = []
             for block in response.content:
