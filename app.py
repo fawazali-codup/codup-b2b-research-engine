@@ -171,6 +171,11 @@ Rules:
 * Tone: Conversational, brief, problem-aware, slightly direct. No fluff. No corporate buzzwords. No Codup pitch.
 * Length: 3 short paragraphs maximum.
 
+Example structure:
+Bumping this quick question.
+The reason I ask is that [product/industry] has [specific complexity]. When [buyer type] have to order by phone or email, it often results in [specific pain consequences].
+Are you planning to move this to a self-service B2B portal where they can [specific self-service outcome], or is the [order desk / inside team] managing it well for now?
+
 EMAIL 3 — SECOND FOLLOW-UP
 Rules:
 * Opens with: "Just wanted to ask one specific question since I haven't heard back."
@@ -179,6 +184,11 @@ Rules:
 * Closing line: Always verbatim — "Curious whether that's already solved or still a friction point."
 * Tone: Highly technical, peer-to-peer, consultative. Zero sales pitch. Sounds like someone who genuinely understands their industry workflow.
 * Length: 3 sentences to 2 short paragraphs. Very tight.
+
+Example structure:
+Just wanted to ask one specific question since I haven't heard back.
+For [product line], [buyer type] usually need to [pre-order technical step] before they can even confirm what to order. Is that matching/verification process something your [internal team name] handles manually on every inquiry, or do your [buyers] have a way to do that themselves before they call in?
+Curious whether that's already solved or still a friction point.
 
 STEP 3 — QUALITY RULES
 Apply these before outputting anything:
