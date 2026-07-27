@@ -436,10 +436,16 @@ if uploaded_file:
             index=df_raw.columns.tolist().index(auto_website) if auto_website else 0,
         )
 
-    # ── STEP 3 — PROCESS ──────────────────────────────────────────────────────
-    st.header("3  — Run Research")
+    # ── STEP 3 — CHOOSE MODE ──────────────────────────────────────────────────
+    st.divider()
+    research_mode = st.radio(
+        "Research mode",
+        options=["🤖 Run AI Research", "📋 Paste Research Manually"],
+        horizontal=True,
+        key="research_mode",
+    )
 
-    # Unique companies
+    # Unique companies (shared by both modes)
     df_raw[company_col] = df_raw[company_col].fillna("").astype(str).str.strip()
     df_raw[website_col] = df_raw[website_col].fillna("").astype(str).str.strip()
 
@@ -457,57 +463,61 @@ if uploaded_file:
         )
 
     companies_to_process = companies[companies[website_col] != ""]
-    st.info(f"**{len(companies_to_process)}** unique companies will be researched.")
 
-    if not effective_api_key:
-        st.error("Please enter your Anthropic API Key in the sidebar before running.")
-    else:
-        run_btn = st.button(
-            f"▶  Research {len(companies_to_process)} Companies",
-            type="primary",
-            disabled=len(companies_to_process) == 0,
-        )
+    # ── STEP 3A — AI RESEARCH ─────────────────────────────────────────────────
+    if research_mode == "🤖 Run AI Research":
+        st.header("3  — Run Research")
+        st.info(f"**{len(companies_to_process)}** unique companies will be researched.")
 
-        if run_btn:
-            # Clear prior results
-            st.session_state.pop("results_map", None)
-            st.session_state.pop("enriched_df", None)
+        if not effective_api_key:
+            st.error("Please enter your Anthropic API Key in the sidebar before running.")
+        else:
+            run_btn = st.button(
+                f"▶  Research {len(companies_to_process)} Companies",
+                type="primary",
+                disabled=len(companies_to_process) == 0,
+            )
 
-            results_map: Dict[str, Dict] = {}
-            errors: Dict[str, str] = {}
+            if run_btn:
+                # Clear prior results
+                st.session_state.pop("results_map", None)
+                st.session_state.pop("enriched_df", None)
 
-            progress_bar = st.progress(0, text="Starting…")
-            status_placeholder = st.empty()
-            log_placeholder = st.empty()
-            log_lines: List[str] = []
+                results_map: Dict[str, Dict] = {}
+                errors: Dict[str, str] = {}
 
-            total = len(companies_to_process)
-            for i, (_, row) in enumerate(companies_to_process.iterrows()):
-                company_name = row[company_col]
-                website_url = row[website_col]
+                progress_bar = st.progress(0, text="Starting…")
+                status_placeholder = st.empty()
+                log_placeholder = st.empty()
+                log_lines: List[str] = []
 
-                # Ensure protocol
-                if website_url and not website_url.startswith(("http://", "https://")):
-                    website_url = "https://" + website_url
+                total = len(companies_to_process)
+                for i, (_, row) in enumerate(companies_to_process.iterrows()):
+                    company_name = row[company_col]
+                    website_url = row[website_col]
 
-                pct = i / total
-                progress_bar.progress(pct, text=f"Researching {i+1}/{total}: {company_name}…")
-                status_placeholder.info(f"🔍 **{company_name}** — {website_url}")
+                    # Ensure protocol
+                    if website_url and not website_url.startswith(("http://", "https://")):
+                        website_url = "https://" + website_url
 
-                try:
-                    raw = run_research(effective_api_key, company_name, website_url)
-                    parsed = parse_research(raw)
-                    results_map[company_name] = parsed
-                    log_lines.append(f"✅ {company_name}")
-                except Exception as e:
-                    errors[company_name] = str(e)
-                    results_map[company_name] = {
-                        "research_script": f"ERROR: {e}",
-                        "email1": "",
-                        "email2": "",
-                        "email3": "",
-                    }
-                    log_lines.append(f"❌ {company_name} — {e}")
+                    pct = i / total
+                    progress_bar.progress(pct, text=f"Researching {i+1}/{total}: {company_name}…")
+                    status_placeholder.info(f"🔍 **{company_name}** — {website_url}")
+
+                    try:
+                        raw = run_research(effective_api_key, company_name, website_url)
+                        parsed = parse_research(raw)
+                        results_map[company_name] = parsed
+                        log_lines.append(f"✅ {company_name}")
+                    except Exception as e:
+                        errors[company_name] = str(e)
+                        results_map[company_name] = {
+                            "research_script": f"ERROR: {e}",
+                            "email1": "",
+                            "email2": "",
+                            "email3": "",
+                        }
+                        log_lines.append(f"❌ {company_name} — {e}")
 
                 log_placeholder.markdown("\n".join(log_lines[-15:]))  # Show last 15 lines
                 time.sleep(0.5)  # Brief pause between API calls
@@ -536,6 +546,108 @@ if uploaded_file:
             if errors:
                 st.warning(f"{len(errors)} companies had errors (included with error message in output).")
 
+            st.rerun()
+
+    # ── STEP 3B — PASTE RESEARCH MANUALLY ────────────────────────────────────
+    else:
+        st.header("3  — Paste Research Text")
+
+        company_list_str = "\n".join(
+            f"  • {row[company_col]}" for _, row in companies_to_process.iterrows()
+        )
+        st.info(
+            f"Paste the research output for all **{len(companies_to_process)}** companies into the box below.\n\n"
+            "**Format:** start each company's section with `COMPANY: [exact name]` on its own line, "
+            "followed by the full research text (including EMAIL 1, EMAIL 2, EMAIL 3 sections). "
+            "The app matches by company name.\n\n"
+            f"**Companies expected:**\n{company_list_str}"
+        )
+
+        pasted_text = st.text_area(
+            "Research text for all companies",
+            height=500,
+            key="paste_all_research",
+            placeholder=(
+                "COMPANY: Acme Corp\n"
+                "[research and call script text]\n\n"
+                "EMAIL 1:\n[email text]\n\n"
+                "EMAIL 2:\n[email text]\n\n"
+                "EMAIL 3:\n[email text]\n\n"
+                "COMPANY: Beta Inc\n"
+                "[research and call script text]\n\n"
+                "..."
+            ),
+        )
+
+        map_btn = st.button(
+            f"▶  Map {len(companies_to_process)} Companies to CSV",
+            type="primary",
+            disabled=len(companies_to_process) == 0,
+        )
+
+        if map_btn:
+            st.session_state.pop("results_map", None)
+            st.session_state.pop("enriched_df", None)
+
+            # Build a lookup: lowercase company name → canonical name from CSV
+            company_lookup = {
+                row[company_col].lower().strip(): row[company_col]
+                for _, row in companies_to_process.iterrows()
+            }
+
+            # Split pasted text on COMPANY: headers
+            raw_sections = re.split(
+                r'(?im)^COMPANY:\s*(.+)$',
+                pasted_text.strip()
+            )
+            # raw_sections = [pre-text, name1, body1, name2, body2, ...]
+            section_map: Dict[str, str] = {}
+            for idx in range(1, len(raw_sections) - 1, 2):
+                header_name = raw_sections[idx].strip()
+                body = raw_sections[idx + 1].strip() if idx + 1 < len(raw_sections) else ""
+                canonical = company_lookup.get(header_name.lower())
+                if canonical:
+                    section_map[canonical] = body
+
+            results_map: Dict[str, Dict] = {}
+            unmatched = []
+            for _, row in companies_to_process.iterrows():
+                company_name = row[company_col]
+                body = section_map.get(company_name, "")
+                if body:
+                    results_map[company_name] = parse_research(body)
+                else:
+                    unmatched.append(company_name)
+                    results_map[company_name] = {
+                        "research_script": "",
+                        "email1": "",
+                        "email2": "",
+                        "email3": "",
+                    }
+
+            if unmatched:
+                st.warning(
+                    f"{len(unmatched)} companies had no matching section in the pasted text: "
+                    + ", ".join(unmatched[:5])
+                    + ("…" if len(unmatched) > 5 else "")
+                )
+
+            out_df = df_raw.copy()
+            out_df["Research & Call Script"] = out_df[company_col].map(
+                lambda c: results_map.get(c, {}).get("research_script", "")
+            )
+            out_df["Email 1"] = out_df[company_col].map(
+                lambda c: results_map.get(c, {}).get("email1", "")
+            )
+            out_df["Email 2"] = out_df[company_col].map(
+                lambda c: results_map.get(c, {}).get("email2", "")
+            )
+            out_df["Email 3"] = out_df[company_col].map(
+                lambda c: results_map.get(c, {}).get("email3", "")
+            )
+
+            st.session_state["enriched_df"] = out_df
+            st.session_state["results_map"] = results_map
             st.rerun()
 
     # ── STEP 4 — RESULTS ──────────────────────────────────────────────────────
