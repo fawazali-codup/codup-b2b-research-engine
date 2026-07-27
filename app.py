@@ -375,13 +375,17 @@ st.caption("Upload a contact CSV → research every account → download enriche
 # ── SIDEBAR — CONFIG ───────────────────────────────────────────────────────────
 with st.sidebar:
     st.header("Configuration")
-    api_key_input = st.text_input(
-        "Anthropic API Key",
-        value=_api_key(),
-        type="password",
-        placeholder="sk-ant-…",
-        help="Leave blank if set in secrets or env var ANTHROPIC_API_KEY"
-    )
+    env_key = _api_key()
+    if env_key:
+        st.success("Anthropic API Key configured ✓")
+        api_key_input = ""
+    else:
+        api_key_input = st.text_input(
+            "Anthropic API Key",
+            type="password",
+            placeholder="sk-ant-…",
+            help="Set ANTHROPIC_API_KEY in Streamlit secrets or enter it here."
+        )
     st.divider()
     st.markdown(
         "**Output columns added:**\n"
@@ -391,7 +395,7 @@ with st.sidebar:
         "- `Email 3`"
     )
 
-effective_api_key = api_key_input.strip() or _api_key()
+effective_api_key = env_key or api_key_input.strip()
 
 # ── STEP 1 — UPLOAD ────────────────────────────────────────────────────────────
 st.header("1  — Upload Contact CSV")
